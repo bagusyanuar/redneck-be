@@ -136,3 +136,4 @@ migrate -path migrations -database "$DATABASE_URL" version
 - [ ] Are UUID primary keys and timestamp columns formatted consistently?
 - [ ] Are soft-delete queries protected with partial indexes (`WHERE deleted_at IS NULL`)?
 - [ ] Does the migration avoid locking tables for extended periods?
+- [ ] Are the corresponding `.dbml` schema docs in `docs/databases/` updated to match?

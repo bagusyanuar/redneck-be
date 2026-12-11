@@ -13,7 +13,8 @@ Redneck ERP separates **Network/Device Authentication** from **Local POS Operato
 
 ### B. Local POS Operator Session (4–6 Digit PIN)
 * POS cashiers switch shifts or unlock the terminal locally using a dedicated **POS PIN** (`pin_hash`), completely independent from the Backoffice `password_hash`.
-* **NEVER** sync `users.password_hash` to PowerSync/SQLite. Only sync minimal staff profiles (`id`, `name`, `role`, `pin_hash`, `is_active`) via a strictly scoped table or publication column list.
+* Use **bcrypt** (`pkg/password`) for `users.password_hash` (server-side only) and **PBKDF2-HMAC-SHA256** (with per-user random salt) for `pos_staff_pins.pin_hash` so both Go and Flutter/Dart can verify PINs natively offline without FFI overhead.
+* **NEVER** sync `users.password_hash` to PowerSync/SQLite. Only sync minimal staff profiles (`id`, `user_id`, `display_name`, `role_code`, `pin_hash`, `is_active`) via `pos_staff_pins`.
 * **Supervisor PIN Override**: Sensitive frontline actions (voids, large manual discounts) require supervisor PIN approval (`X-Supervisor-PIN` when online, or local supervisor PIN verification + audit log when offline, re-verified by the backend during sync).
 
 ## 2. Offline Expiry & Upload Resilience

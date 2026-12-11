@@ -38,7 +38,7 @@ Whenever you are writing, refactoring, or generating code in this repository:
 6. **Use Skill for Commits**: When asked to commit changes or create commit messages, execute according to `.agents/skills/conventional-commit/SKILL.md`.
 7. **Use Skill for Best Practices & Optimization**: When writing, refactoring, or optimizing database queries, concurrency, or memory, execute according to `.agents/skills/go-best-practices/SKILL.md`.
 8. **Use Skill for Tests**: When writing unit or HTTP delivery tests, execute according to `.agents/skills/go-test-generator/SKILL.md`.
-9. **Use Skill for Database Migrations**: When altering database schemas or writing SQL migrations, execute according to `.agents/skills/db-migration/SKILL.md`.
+9. **Use Skill for Database Migrations**: When altering database schemas or writing SQL migrations, execute according to `.agents/skills/db-migration/SKILL.md` and keep DBML docs in `docs/databases/` synchronized.
 10. **Use Skill for API Docs**: When documenting API endpoints or generating Swagger/OpenAPI docs, execute according to `.agents/skills/api-docs-generator/SKILL.md`.
 11. **Use Skill for Security**: When performing security audits or hardening endpoints, execute according to `.agents/skills/go-security-audit/SKILL.md`.
 12. **Use Skill for Observability**: When implementing health checks, probes, or metrics, execute according to `.agents/skills/observability-health/SKILL.md`.
@@ -80,6 +80,7 @@ Whenever you are writing, refactoring, or generating code in this repository:
 - [graphify.md](.agents/rules/graphify.md): Always-on rule to consult `graphify-out/` knowledge graph when present.
 - [PRD.md](docs/PRD.md): Global Product Requirements Document (non-technical, Bahasa Indonesia).
 - [pos-offline-first.md](docs/planning/pos-offline-first.md): Technical planning for Phase 1 Single-Store POS with Self-Hosted PowerSync & Flutter.
+- [docs/databases/README.md](docs/databases/README.md): Database schema index and per-table `.dbml` documentation (`docs/databases/`).
 - [multi-tenant-hierarchy.md](docs/knowledge/multi-tenant-hierarchy.md): Future multi-brand / multi-outlet reference blueprint.
 - [master-data-and-uom-architecture.md](docs/knowledge/master-data-and-uom-architecture.md): Master data bottom-up philosophy, UoM 3-tier layering, and conversion lifecycle.
 - [access-control-hybrid-model.md](docs/knowledge/access-control-hybrid-model.md): Hybrid Access Control (Scoped RBAC + Contextual Policy Guards), 3-layer security model, and FnB authorization patterns.
