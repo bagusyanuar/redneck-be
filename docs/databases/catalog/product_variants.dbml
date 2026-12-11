@@ -1,0 +1,20 @@
+// Sync Mode: PowerSync Read-Only (PostgreSQL -> Flutter SQLite)
+Table product_variants {
+  id uuid [pk, default: `gen_random_uuid()`]
+  product_id uuid [not null, ref: > products.id]
+  name varchar(100) [not null, note: 'e.g. Hot, Iced, Regular, Large']
+  price_delta bigint [not null, default: 0, note: 'Additional/delta price in minor units relative to base_price']
+  is_default boolean [not null, default: false]
+  is_active boolean [not null, default: true]
+  sort_order integer [not null, default: 0]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+
+  indexes {
+    product_id [name: 'idx_product_variants_product_id']
+    deleted_at [name: 'idx_product_variants_deleted_at']
+  }
+
+  Note: 'Menu size/temperature variants synced read-only to Flutter POS.'
+}

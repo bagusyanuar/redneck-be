@@ -1,0 +1,25 @@
+// Sync Mode: PowerSync Read-Only (PostgreSQL -> Flutter SQLite)
+Table products {
+  id uuid [pk, default: `gen_random_uuid()`]
+  category_id uuid [not null, ref: > categories.id]
+  sku varchar(50) [not null]
+  name varchar(150) [not null]
+  description text
+  image_url text
+  base_price bigint [not null, default: 0, note: 'Minor units (pkg/money)']
+  currency varchar(3) [not null, default: 'IDR']
+  is_available boolean [not null, default: true, note: 'Quick availability toggle (available vs sold out)']
+  is_active boolean [not null, default: true]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+
+  indexes {
+    sku [unique, name: 'idx_products_sku', note: 'Partial unique index: WHERE deleted_at IS NULL']
+    category_id [name: 'idx_products_category_id']
+    (is_active, is_available) [name: 'idx_products_active_available']
+    deleted_at [name: 'idx_products_deleted_at']
+  }
+
+  Note: 'Sellable menu products synced read-only to Flutter POS.'
+}

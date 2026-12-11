@@ -1,0 +1,19 @@
+// Sync Mode: PowerSync Read-Only (PostgreSQL -> Flutter SQLite)
+Table modifiers {
+  id uuid [pk, default: `gen_random_uuid()`]
+  modifier_group_id uuid [not null, ref: > modifier_groups.id]
+  name varchar(100) [not null, note: 'e.g. Extra Espresso Shot, Oat Milk, Less Ice']
+  price bigint [not null, default: 0, note: 'Additional price in minor units (pkg/money)']
+  is_active boolean [not null, default: true]
+  sort_order integer [not null, default: 0]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+
+  indexes {
+    modifier_group_id [name: 'idx_modifiers_group_id']
+    deleted_at [name: 'idx_modifiers_deleted_at']
+  }
+
+  Note: 'Individual modifier choices belonging to a modifier_group.'
+}

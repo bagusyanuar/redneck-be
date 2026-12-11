@@ -1,0 +1,20 @@
+// Sync Mode: PowerSync Read-Only (PostgreSQL -> Flutter SQLite)
+Table payment_methods {
+  id uuid [pk, default: `gen_random_uuid()`]
+  code varchar(50) [not null, note: 'e.g. CASH, QRIS, DEBIT_BCA, TRANSFER']
+  name varchar(100) [not null]
+  type varchar(30) [not null, note: 'CASH, QRIS, CARD, TRANSFER, EWALLET']
+  is_active boolean [not null, default: true]
+  sort_order integer [not null, default: 0]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+
+  indexes {
+    code [unique, name: 'idx_payment_methods_code', note: 'Partial unique index: WHERE deleted_at IS NULL']
+    is_active [name: 'idx_payment_methods_active']
+    deleted_at [name: 'idx_payment_methods_deleted_at']
+  }
+
+  Note: 'Accepted POS payment methods synced read-only to Flutter POS.'
+}

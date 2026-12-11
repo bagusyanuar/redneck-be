@@ -117,6 +117,8 @@ First-time setup of a blank POS tablet requires internet once ("provision online
 2. **Layer 2 — Operator / Cashier Session (Local 4–6 Digit PIN)**:
    - Cashier shift switching and terminal lock/unlock operate 100% locally against synced `pos_staff_pins` in SQLite (with local brute-force lockout after repeated failed attempts).
    - **Offline Supervisor PIN Override**: Voids and over-limit discounts verify a `MANAGER`/`OWNER` PIN locally against `pos_staff_pins`, recording `approved_by_user_id`, `reason`, and timestamp for backend re-verification during sync.
+   - **Hashing Split**: `users.password_hash` uses **bcrypt** (online-only in Go), whereas `pos_staff_pins.pin_hash` uses **PBKDF2-HMAC-SHA256** (with per-user random salt) so both Go and Flutter/Dart verify PINs natively offline with zero FFI overhead.
+   - **Schema Docs**: Full per-table PostgreSQL `.dbml` specifications live in [docs/databases/](../databases/README.md).
 3. **Long Offline Windows & Upload Queue Resilience**:
    - If the `access_token` expires while the store is offline, Flutter MUST NOT force-logout the cashier; the terminal stays operational locally.
    - On reconnect, `PowerSyncBackendConnector.fetchCredentials()` refreshes via `POST /api/v1/auth/refresh` before resuming sync and upload queue delivery.

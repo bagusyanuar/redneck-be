@@ -1,0 +1,35 @@
+// Sync Mode: PowerSync Bidirectional (Flutter SQLite -> Go API -> PostgreSQL -> PowerSync)
+Table pos_orders {
+  id uuid [pk, note: 'Client-generated UUID v4/v7 (idempotent upload)']
+  order_number varchar(50) [not null, note: 'Offline-safe receipt number, e.g. ORD-POS1-261211-0001']
+  shift_id uuid [not null, ref: > cashier_shifts.id]
+  cashier_user_id uuid [not null, ref: > users.id]
+  device_id varchar(100) [not null]
+  order_type varchar(20) [not null, note: 'DINE_IN, TAKEAWAY, DELIVERY']
+  customer_name varchar(150)
+  subtotal_amount bigint [not null, default: 0, note: 'Minor units snapshot']
+  discount_amount bigint [not null, default: 0, note: 'Minor units snapshot']
+  tax_amount bigint [not null, default: 0, note: 'Minor units snapshot']
+  service_charge_amount bigint [not null, default: 0, note: 'Minor units snapshot']
+  total_amount bigint [not null, default: 0, note: 'Minor units snapshot']
+  currency varchar(3) [not null, default: 'IDR']
+  status varchar(20) [not null, default: 'PAID', note: 'PAID, VOID']
+  ordered_at timestamptz [not null]
+  voided_at timestamptz
+  void_reason text
+  void_approved_by_user_id uuid [ref: > users.id]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+
+  indexes {
+    order_number [unique, name: 'idx_pos_orders_order_number', note: 'Partial unique index: WHERE deleted_at IS NULL']
+    shift_id [name: 'idx_pos_orders_shift_id']
+    cashier_user_id [name: 'idx_pos_orders_cashier_id']
+    status [name: 'idx_pos_orders_status']
+    ordered_at [name: 'idx_pos_orders_ordered_at']
+    deleted_at [name: 'idx_pos_orders_deleted_at']
+  }
+
+  Note: 'POS order header with immutable price/tax/discount snapshots captured on-device.'
+}

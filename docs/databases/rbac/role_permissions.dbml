@@ -1,0 +1,12 @@
+// Sync Mode: Online-Only (NOT published to PowerSync)
+Table role_permissions {
+  role_id uuid [not null, ref: > roles.id]
+  permission_id uuid [not null, ref: > permissions.id]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (role_id, permission_id) [pk, name: 'pk_role_permissions']
+  }
+
+  Note: 'Online-Only junction table mapping roles to atomic permissions.'
+}

@@ -1,0 +1,18 @@
+// Sync Mode: PowerSync Bidirectional (Flutter SQLite -> Go API -> PostgreSQL -> PowerSync)
+Table pos_order_item_modifiers {
+  id uuid [pk, note: 'Client-generated UUID v4/v7 (idempotent upload)']
+  order_item_id uuid [not null, ref: > pos_order_items.id]
+  modifier_id uuid [not null, ref: > modifiers.id]
+  modifier_name_snapshot varchar(100) [not null]
+  price_snapshot bigint [not null, default: 0]
+  quantity integer [not null, default: 1]
+  created_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+
+  indexes {
+    order_item_id [name: 'idx_pos_order_item_modifiers_item_id']
+    deleted_at [name: 'idx_pos_order_item_modifiers_deleted_at']
+  }
+
+  Note: 'Selected modifiers/add-ons for a POS order item with price snapshots.'
+}

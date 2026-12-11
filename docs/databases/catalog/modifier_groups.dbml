@@ -1,0 +1,19 @@
+// Sync Mode: PowerSync Read-Only (PostgreSQL -> Flutter SQLite)
+Table modifier_groups {
+  id uuid [pk, default: `gen_random_uuid()`]
+  name varchar(100) [not null, note: 'e.g. Sugar Level, Ice Level, Add-Ons']
+  selection_type varchar(20) [not null, default: 'SINGLE', note: 'SINGLE, MULTIPLE']
+  is_required boolean [not null, default: false]
+  min_select integer [not null, default: 0]
+  max_select integer [not null, default: 1]
+  is_active boolean [not null, default: true]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+
+  indexes {
+    deleted_at [name: 'idx_modifier_groups_deleted_at']
+  }
+
+  Note: 'Modifier option groups synced read-only to Flutter POS.'
+}

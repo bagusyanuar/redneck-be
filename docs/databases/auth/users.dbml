@@ -1,0 +1,23 @@
+// Sync Mode: Online-Only (STRICTLY PROHIBITED from PowerSync publication)
+Table users {
+  id uuid [pk, default: `gen_random_uuid()`]
+  role_id uuid [not null, ref: > roles.id]
+  name varchar(150) [not null]
+  username varchar(100) [not null]
+  email varchar(255) [not null]
+  password_hash varchar(255) [not null, note: 'bcrypt hash via pkg/password; never synced to POS devices']
+  status varchar(20) [not null, default: 'ACTIVE', note: 'ACTIVE, INACTIVE, SUSPENDED']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+
+  indexes {
+    username [unique, name: 'idx_users_username', note: 'Partial unique index: WHERE deleted_at IS NULL']
+    email [unique, name: 'idx_users_email', note: 'Partial unique index: WHERE deleted_at IS NULL']
+    role_id [name: 'idx_users_role_id']
+    status [name: 'idx_users_status']
+    deleted_at [name: 'idx_users_deleted_at']
+  }
+
+  Note: 'Online-Only user identity table for Backoffice login and POS device provisioning.'
+}

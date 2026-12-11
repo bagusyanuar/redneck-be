@@ -1,0 +1,19 @@
+// Sync Mode: PowerSync Bidirectional (Flutter SQLite -> Go API -> PostgreSQL -> PowerSync)
+Table supervisor_override_logs {
+  id uuid [pk, note: 'Client-generated UUID v4/v7 (idempotent upload)']
+  action_type varchar(50) [not null, note: 'VOID_ORDER, MANUAL_DISCOUNT, OPEN_DRAWER']
+  target_order_id uuid [ref: > pos_orders.id]
+  requested_by_user_id uuid [not null, ref: > users.id]
+  approved_by_user_id uuid [not null, ref: > users.id]
+  reason text [not null]
+  approved_at timestamptz [not null]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    target_order_id [name: 'idx_supervisor_override_logs_order_id']
+    approved_by_user_id [name: 'idx_supervisor_override_logs_approver_id']
+    approved_at [name: 'idx_supervisor_override_logs_approved_at']
+  }
+
+  Note: 'Immutable audit trail for online and offline supervisor PIN approvals.'
+}

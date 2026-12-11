@@ -1,0 +1,21 @@
+// Sync Mode: PowerSync Bidirectional (Flutter SQLite -> Go API -> PostgreSQL -> PowerSync)
+Table cash_movements {
+  id uuid [pk, note: 'Client-generated UUID v4/v7 (idempotent upload)']
+  shift_id uuid [not null, ref: > cashier_shifts.id]
+  user_id uuid [not null, ref: > users.id]
+  type varchar(10) [not null, note: 'IN, OUT']
+  amount bigint [not null, note: 'Minor units (> 0)']
+  currency varchar(3) [not null, default: 'IDR']
+  reason text [not null]
+  occurred_at timestamptz [not null]
+  created_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+
+  indexes {
+    shift_id [name: 'idx_cash_movements_shift_id']
+    occurred_at [name: 'idx_cash_movements_occurred_at']
+    deleted_at [name: 'idx_cash_movements_deleted_at']
+  }
+
+  Note: 'Petty cash in/out entries recorded during an active cashier shift.'
+}

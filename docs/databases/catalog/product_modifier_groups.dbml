@@ -1,0 +1,16 @@
+// Sync Mode: PowerSync Read-Only (PostgreSQL -> Flutter SQLite)
+Table product_modifier_groups {
+  id uuid [pk, default: `gen_random_uuid()`]
+  product_id uuid [not null, ref: > products.id]
+  modifier_group_id uuid [not null, ref: > modifier_groups.id]
+  sort_order integer [not null, default: 0]
+  created_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+
+  indexes {
+    (product_id, modifier_group_id) [unique, name: 'uq_product_modifier_group', note: 'Partial unique index: WHERE deleted_at IS NULL']
+    deleted_at [name: 'idx_product_modifier_groups_deleted_at']
+  }
+
+  Note: 'Junction linking products to modifier groups. Uses surrogate UUID PK + deleted_at for clean PowerSync sync.'
+}
