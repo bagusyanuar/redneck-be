@@ -50,6 +50,7 @@ PowerSync handles **Read Synchronization** (PostgreSQL -> SQLite), while the Go 
      ```sql
      CREATE PUBLICATION powersync FOR TABLE
          store_settings,
+         pos_staff_pins, -- strictly minimal: user_id, name, role, pin_hash, is_active (NO password_hash)
          categories,
          products,
          product_variants,
@@ -62,7 +63,7 @@ PowerSync handles **Read Synchronization** (PostgreSQL -> SQLite), while the Go 
          pos_order_item_modifiers,
          pos_payments;
      ```
-   - *(Note: Never publish `users.password_hash`! If offline PIN verification is enabled, use a dedicated minimal table/view or explicitly restrict synced columns in the publication / sync rules.)*
+   - *(Note: NEVER publish `users.password_hash`! Keep `users` online-only and sync only the dedicated `pos_staff_pins` table for offline Fast PIN login and Supervisor PIN override.)*
 2. **JWKS Endpoint (`GET /.well-known/jwks.json`)**:
    - `pkg/jwt` uses **RS256** and embeds a `kid` header in issued JWTs.
    - Expose `/.well-known/jwks.json` on the Go server so the Self-Hosted PowerSync container verifies tokens without shared secrets.
@@ -77,7 +78,7 @@ PowerSync handles **Read Synchronization** (PostgreSQL -> SQLite), while the Go 
 | Order | Module | Sync Mode | Core Responsibilities |
 | :---: | :--- | :--- | :--- |
 | 0 | **Foundation (`pkg/`, `config`, `bootstrap`)** | N/A | Shared utilities (`money`, `response`, `validator`, `jwt` + JWKS, `trx`, `gormscope`, `contextutil`, `logger`, `password`, `ptr`, `strutil`, `limiter`), health probes, Viper config, Fiber setup. |
-| 1 | **`auth` & `user`** | Selective / Online Auth | Email/password login (backoffice), Fast PIN login (POS), refresh tokens, `/.well-known/jwks.json`, staff CRUD & `/users/lookup`. |
+| 1 | **`auth` & `user`** | Selective (`pos_staff_pins`) | Email/password login (backoffice & initial device provisioning), revocable `device_sessions`/refresh tokens, `/.well-known/jwks.json`, online & offline Fast PIN login, staff CRUD & `/users/lookup`. |
 | 2 | **`store`** | Read-Only Sync | Store profile, receipt header/footer, tax & service charge config, payment method presets. |
 | 3 | **`catalog`** | Read-Only Sync | Categories, products, variants, modifiers/add-ons, availability toggle (`is_available`). |
 | 4 | **`shift`** | Bidirectional Sync | Open shift (`initial_cash`), petty cash in/out (`cash_movements`), close shift (`actual_cash`, variance calculation). |
@@ -101,3 +102,22 @@ PowerSync handles **Read Synchronization** (PostgreSQL -> SQLite), while the Go 
    - All monetary columns use PostgreSQL `BIGINT` (`money.Money.Amount()`), mapping cleanly to SQLite `INTEGER` on Flutter without floating-point drift.
 6. **Offline Total Printing**:
    - Kitchen tickets and customer receipts are printed directly from Flutter over local Bluetooth/LAN thermal printers, requiring zero internet connectivity.
+
+---
+
+## 6. Offline-First 2-Layer Auth Architecture (Device Session + Local PIN)
+
+First-time setup of a blank POS tablet requires internet once ("provision online, operate offline daily"):
+
+1. **Layer 1 — Device / Network Session (RS256 JWT + Revocable Refresh Token)**:
+   - An Owner/Manager logs in once while online (`POST /api/v1/auth/login`) with email + password.
+   - The backend issues an RS256 `access_token` (with `kid`, verifiable via `GET /.well-known/jwks.json`) and a long-lived `refresh_token` backed by a `device_sessions` record in PostgreSQL.
+   - Flutter stores the refresh token in **OS Secure Storage** (Keychain/Keystore) — never in plaintext or SQLite.
+   - If a tablet is lost or stolen, the Owner revokes its `device_sessions` entry from Backoffice, blocking future refreshes and uploads.
+2. **Layer 2 — Operator / Cashier Session (Local 4–6 Digit PIN)**:
+   - Cashier shift switching and terminal lock/unlock operate 100% locally against synced `pos_staff_pins` in SQLite (with local brute-force lockout after repeated failed attempts).
+   - **Offline Supervisor PIN Override**: Voids and over-limit discounts verify a `MANAGER`/`OWNER` PIN locally against `pos_staff_pins`, recording `approved_by_user_id`, `reason`, and timestamp for backend re-verification during sync.
+3. **Long Offline Windows & Upload Queue Resilience**:
+   - If the `access_token` expires while the store is offline, Flutter MUST NOT force-logout the cashier; the terminal stays operational locally.
+   - On reconnect, `PowerSyncBackendConnector.fetchCredentials()` refreshes via `POST /api/v1/auth/refresh` before resuming sync and upload queue delivery.
+   - Historical offline orders uploaded from a valid, non-revoked `device_session` MUST be accepted even if the recording cashier's account was deactivated during the offline window (preventing stuck upload queues / poison pills), flagging audit metadata if needed.

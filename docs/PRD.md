@@ -65,7 +65,9 @@ Pengembangan produk dibagi menjadi 3 fase utama:
 
 ### 4.3. Manajemen Karyawan & Akses Cepat Kasir
 - Pemilik/Manajer dapat mendaftarkan akun staf beserta perannya (Manajer, Kasir, Barista, Pelayan).
-- **Login Cepat dengan PIN**: Di perangkat kasir yang dipakai bergantian antar shift, kasir cukup memasukkan PIN 4–6 digit untuk masuk atau berganti giliran kerja tanpa perlu mengetik email dan kata sandi panjang.
+- **Aktivasi Perangkat Sekali di Awal**: Tablet atau perangkat kasir baru cukup diaktifkan satu kali saat ada koneksi internet oleh Pemilik/Manajer. Setelah aktif, perangkat siap dipakai operasional harian termasuk saat internet mati.
+- **Login & Ganti Shift Cepat dengan PIN**: Di perangkat kasir yang dipakai bergantian antar shift, kasir cukup memasukkan PIN 4–6 digit untuk masuk atau berganti giliran kerja tanpa perlu mengetik email dan kata sandi panjang — dan proses ini tetap berjalan normal meskipun internet sedang terputus.
+- **Cabut Akses Perangkat**: Apabila tablet kasir hilang, rusak, atau tidak lagi digunakan, Pemilik dapat memutus akses perangkat tersebut dari jarak jauh agar tidak bisa lagi menerima pembaruan data atau mengirim transaksi.
 - Data pribadi karyawan (seperti email atau nomor telepon) tidak muncul di layar pilihan umum kasir demi menjaga privasi.
 
 ### 4.4. Pengelolaan Shift Kasir (*Cash Shift*)
@@ -107,8 +109,9 @@ Pengembangan produk dibagi menjadi 3 fase utama:
 1. **Harga Struk Bersifat Mengunci (*Price Snapshot*)**:
    - Apabila pemilik toko mengubah harga kopi di pusat saat perangkat kasir sedang offline, transaksi yang sudah dibayar tamu menggunakan harga lama **tetap dianggap sah** dan tercatat sesuai nominal yang dibayar tamu. Perubahan harga baru berlaku di kasir setelah perangkat menerima pembaruan data.
 2. **Keamanan & Privasi Kredensial**:
-   - Kata sandi utama akun tidak pernah disimpan secara terbuka di perangkat kasir.
+   - Kata sandi utama akun pengelola tidak pernah disimpan atau disalin ke perangkat kasir.
    - Akun teknis pengembang (*Developer*) disembunyikan dari daftar staf di operasional toko.
+   - Transaksi penjualan yang sudah tercatat di perangkat kasir terverifikasi saat offline tetap diterima ke pembukuan pusat apabila internet kembali menyala, meskipun kasir yang bertugas kebetulan baru dinonaktifkan sementara perangkat sedang offline.
 3. **Kesesuaian Waktu & Nomor Struk**:
    - Setiap transaksi offline tetap memiliki nomor struk unik sehingga tidak bertabrakan meskipun toko memakai lebih dari satu perangkat kasir sekaligus saat internet mati.
 4. **Menjaga Kinerja Perangkat Kasir**:
