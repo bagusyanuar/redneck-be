@@ -24,7 +24,7 @@ When asked to commit changes in this repository, follow this exact procedure.
 * `fix` — bug fix
 * `chore` — tooling, dependencies, config, scripts, non-production code
 * `refactor` — code change that neither fixes a bug nor adds a feature
-* `docs` — documentation only (including `.agents/**`, `AGENTS.md`, `README.md`)
+* `docs` — documentation only (including `.agents/**`, `AGENTS.md`, `README.md`, `docs/**`)
 * `test` — adding or fixing unit/integration tests
 * `perf` — performance or query optimization
 * `style` — formatting, whitespace only, no behavior change
@@ -32,8 +32,8 @@ When asked to commit changes in this repository, follow this exact procedure.
 * `ci` — CI/CD pipeline changes
 
 **Domain** = the module or area affected:
-- Modules in `internal/modules/`: `auth`, `user`, `product`, `order`, etc.
-- Core areas: `bootstrap`, `config`, `middleware`, `pkg`, `scripts`, `agents`, `deps`.
+- Modules in `internal/modules/`: `auth`, `user`, `store`, `catalog`, `shift`, `pos`, `table`, etc.
+- Core areas: `bootstrap`, `config`, `middleware`, `pkg`, `scripts`, `agents`, `docs`, `knowledge`, `deps`.
 
 **Summary**: imperative mood, lowercase, no trailing period (e.g. `feat(auth): implement refresh token rotation`, not `feat(auth): Implemented refresh token rotation.`).
 
@@ -58,7 +58,7 @@ Before drafting a commit message, inspect the diff (`git status`, `git diff`). I
 Never run `git commit` without asking first. For each proposed commit:
 
 1. Show the exact commit message and list of staged files to the user.
-2. Ask for explicit approval (e.g., *"Apakah pesan commit ini sudah sesuai? [y/n]"*).
+2. Ask for explicit approval (e.g., *"Do you approve this commit message? [y/n]"*).
 3. Only run `git commit` after explicit approval. If rejected, ask what to adjust.
 
 ## 4. Standard Git Safety & Verification

@@ -2,7 +2,7 @@
 name: fnb-rbac-lookup
 description: >-
   Architectural patterns and implementation recipes for Role-Based Access Control (RBAC),
-  tenant/outlet role scoping, and lightweight Lookup endpoints for UI comboboxes and dropdowns.
+  role scoping, and lightweight Lookup endpoints for UI comboboxes and dropdowns.
   Use when adding authorization checks, role guards, or UI reference/combobox endpoints.
 ---
 
@@ -11,13 +11,13 @@ description: >-
 This skill guides the AI agent when implementing Role-Based Access Control (RBAC) authorization checks and building lightweight, secure Lookup endpoints for UI dropdowns/comboboxes in the Redneck ERP backend.
 
 > [!NOTE]
-> Confirm the active tenancy model (`Organization -> Brand -> Outlet` vs `Company -> Outlet` vs Single-Tenant) with the user before adding scope columns (`organization_id`, `brand_id`, `outlet_id`) to lookup queries.
+> Phase 1 operates as a **Single-Store** system. Do not add multi-tenant filters (`organization_id`, `brand_id`, `outlet_id`) unless the project explicitly enters a multi-outlet/multi-tenant phase.
 
 ---
 
 ## 1. Core Principle: Decoupling Management from Lookup
 
-In FnB ERP systems, low-privilege roles (e.g. `CASHIER`, `BARISTA`, `WAITER`) must never be granted broad read access to administrative entity endpoints (such as `GET /users` or `GET /outlets`) because:
+In FnB ERP systems, low-privilege roles (e.g. `CASHIER`, `BARISTA`, `WAITER`) must never be granted broad read access to administrative entity endpoints (such as `GET /users` or `GET /products`) because:
 1. They expose sensitive PII and operational business metrics (passwords, PINs, email, phone, cost prices).
 2. Administrative lists are paginated, heavy, and contain inactive or deleted records.
 
@@ -25,41 +25,38 @@ Instead, every domain that needs to be referenced in dropdowns/comboboxes MUST p
 
 ---
 
-## 2. Reference Scoping Matrix (3-Tier FnB Model)
+## 2. Phase 1 Single-Store Role Matrix
 
-When enforcing permissions or scoping queries under the 3-Tier hierarchy:
-
-| Tier | Required Context | Roles | Authorization Scope |
-| :--- | :--- | :--- | :--- |
-| **Tier 1 (Org)** | `organization_id` | `OWNER`, `FINANCE_HQ`, `CENTRAL_PURCHASING` | Access to all brands and outlets within the organization. |
-| **Tier 2 (Brand)** | `organization_id`, `brand_id` | `BRAND_MANAGER` | Restricted to resources tagged with their specific `brand_id`. |
-| **Tier 3 (Outlet)** | `organization_id`, `brand_id`, `outlet_id` | `BRANCH_MANAGER`, `CASHIER`, `BARISTA`, `KITCHEN`, `WAITER` | Restricted to operations and data within their physical `outlet_id`. |
+| Role | Access Level | Authorization Scope |
+| :--- | :--- | :--- |
+| **`DEVELOPER`** | System Bypass | Full technical access; hidden from UI lookups. |
+| **`OWNER` / `ADMIN`** | Store Management | Full store configuration, catalog, staff, RBAC, and financial reports. |
+| **`MANAGER` / `SUPERVISOR`** | Operational Management | Daily store operations, shift review, supervisor PIN override, stock opname. |
+| **`CASHIER`** | Frontline POS | POS terminal operations, cash shift open/close, orders, payments. |
+| **`BARISTA` / `KITCHEN`** | Kitchen / Bar | Kitchen Display System (KDS) / order preparation status updates. |
+| **`WAITER`** | Floor Service | Table orders and serving status updates. |
 
 ---
 
 ## 3. Implementation Recipe: Adding a Lookup Endpoint
 
-When adding a lookup endpoint for an entity (e.g. `User`, `Outlet`, `Table`, `Category`):
+When adding a lookup endpoint for an entity (e.g. `User`, `Category`, `Product`):
 
 ### Step 1: Domain Layer (`internal/modules/<domain>/domain/`)
 1. Define a minimal lookup domain struct:
    ```go
    // UserLookup represents a lightweight representation for UI dropdowns.
    type UserLookup struct {
-       ID       string
-       Name     string
-       Role     Role
-       OutletID *string
-       BrandID  *string
+       ID   string
+       Name string
+       Role Role
    }
    ```
 2. Add lookup filter criteria:
    ```go
    type UserLookupFilter struct {
-       OrganizationID string
-       BrandID        *string
-       OutletID       *string
-       Role           *Role
+       Search string
+       Role   *Role
    }
    ```
 3. Add method to the repository interface:
@@ -76,16 +73,10 @@ When adding a lookup endpoint for an entity (e.g. `User`, `Outlet`, `Table`, `Ca
    func (r *userRepository) GetLookup(ctx context.Context, filter domain.UserLookupFilter, params response.PaginationParams) ([]*domain.UserLookup, int64, error) {
        var models []UserModel
        query := r.db.WithContext(ctx).
-           Select("id", "name", "role", "outlet_id", "brand_id").
-           Where("organization_id = ?", filter.OrganizationID).
-           Where("status = ?", "ACTIVE") // Always filter active by default!
+           Select("id", "name", "role").
+           Where("status = ?", "ACTIVE").
+           Where("role != ?", "DEVELOPER")
 
-       if filter.OutletID != nil {
-           query = query.Where("outlet_id = ?", *filter.OutletID)
-       }
-       if filter.BrandID != nil {
-           query = query.Where("brand_id = ?", *filter.BrandID)
-       }
        if filter.Role != nil {
            query = query.Where("role = ?", *filter.Role)
        }
@@ -102,11 +93,9 @@ When adding a lookup endpoint for an entity (e.g. `User`, `Outlet`, `Table`, `Ca
        results := make([]*domain.UserLookup, len(models))
        for i, m := range models {
            results[i] = &domain.UserLookup{
-               ID:       m.ID,
-               Name:     m.Name,
-               Role:     domain.Role(m.Role),
-               OutletID: m.OutletID,
-               BrandID:  m.BrandID,
+               ID:   m.ID,
+               Name: m.Name,
+               Role: domain.Role(m.Role),
            }
        }
        return results, total, nil
@@ -117,35 +106,32 @@ When adding a lookup endpoint for an entity (e.g. `User`, `Outlet`, `Table`, `Ca
 1. Create a clean Response DTO (zero sensitive fields):
    ```go
    type UserLookupResponse struct {
-       ID       string  `json:"id"`
-       Name     string  `json:"name"`
-       Role     string  `json:"role"`
-       OutletID *string `json:"outlet_id"`
-       BrandID  *string `json:"brand_id"`
+       ID   string `json:"id"`
+       Name string `json:"name"`
+       Role string `json:"role"`
    }
    ```
-2. Implement usecase method validating scope context and returning total:
+2. Implement usecase method returning lookup items and total count:
    ```go
    func (u *userUsecase) GetLookup(ctx context.Context, filter domain.UserLookupFilter, params response.PaginationParams) ([]*domain.UserLookup, int64, error) {
-       // Fetch and return lookups, total, error
+       return u.repo.GetLookup(ctx, filter, params)
    }
    ```
 
 ### Step 4: Delivery Layer (`internal/modules/<domain>/delivery/`)
-1. Extract scope, pagination, and query parameters in handler:
+1. Extract pagination and query parameters in handler:
    ```go
    func (h *UserHandler) GetLookup(c fiber.Ctx) error {
-       orgID := h.resolveOrganizationID(c)
-       if orgID == "" {
-           return response.Fail(c, fiber.StatusBadRequest, "TENANT_REQUIRED", "konteks organisasi diperlukan")
-       }
        params := response.ParsePagination(c)
+       filter := domain.UserLookupFilter{
+           Search: c.Query("search"),
+       }
        results, total, err := h.uc.GetLookup(c.Context(), filter, params)
        if err != nil {
-           return response.Fail(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", err.Error())
+           return response.Fail(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "failed to fetch lookup")
        }
        meta := response.NewMeta(params.Page, params.PerPage, total)
-       return response.SuccessWithMeta(c, fiber.StatusOK, "lookup berhasil diambil", results, meta)
+       return response.SuccessWithMeta(c, fiber.StatusOK, "lookup fetched successfully", results, meta)
    }
    ```
 2. **CRITICAL FIBER ROUTING RULE**: Register `/lookup` BEFORE `/:id`:
@@ -163,8 +149,7 @@ When adding a lookup endpoint for an entity (e.g. `User`, `Outlet`, `Table`, `Ca
 Before approving or generating endpoints:
 - [ ] Is the endpoint purely for selection / dropdowns? Use `GET /<resource>/lookup`.
 - [ ] Is the response free from sensitive fields (passwords, PINs, emails, phone, internal margins)?
-- [ ] Does the query enforce the active tenant/outlet boundary?
-- [ ] Does the query filter by active status (`status = 'ACTIVE'`) by default?
+- [ ] Does the query filter by active status (`status = 'ACTIVE'`) and exclude `DEVELOPER` by default?
 - [ ] In Fiber delivery, is the `/lookup` route registered **before** `/:id`?
 - [ ] Are low-privilege roles allowed to access `/lookup` without throwing 403 Forbidden?
 - [ ] Are administrative actions (POST, PUT, DELETE, full GET) guarded by role/permission checks?

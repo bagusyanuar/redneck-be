@@ -1,35 +1,37 @@
 # RBAC & Lookup Endpoints Guidelines
 
-This document governs the Role-Based Access Control (RBAC) architecture, scope isolation, and UI Reference/Lookup endpoints across Redneck ERP.
-
-> [!NOTE]
-> The tenancy tier model (`Organization -> Brand -> Outlet` vs `Company -> Outlet` vs Single-Tenant) is currently **TBD**. Apply the role tiering below according to the final tenancy model confirmed with the user.
+This document governs the Role-Based Access Control (RBAC) architecture and UI Reference/Lookup endpoints across Redneck ERP.
 
 ---
 
 ## 1. The RBAC & Combobox Problem
 
 In an FnB ERP and POS system:
-- **Administrative CRUD Endpoints** (`GET /users`, `GET /outlets`, `GET /tables`, `GET /products`) manage full entities with sensitive data (PII, salary, costs, margin, audit timestamps, PIN hashes). These endpoints are strictly restricted to managerial roles (`OWNER`, `FINANCE_HQ`, `BRAND_MANAGER`, `BRANCH_MANAGER`).
+- **Administrative CRUD Endpoints** (`GET /users`, `GET /products`, `GET /categories`) manage full entities with sensitive data (PII, salary, costs, margin, audit timestamps, PIN hashes). These endpoints are strictly restricted to managerial roles (`OWNER`, `MANAGER`, `ADMIN`).
 - **Operational Frontend Needs**: Frontline staff (cashiers, baristas, waiters) constantly need reference data in UI dropdowns/comboboxes:
   - POS cashier selecting an assigned waiter for table service.
   - Cashier selecting active payment methods or discount presets.
-  - Branch manager assigning a shift to an active employee.
+  - Store manager assigning a shift to an active employee.
 - **The Pitfall**: If low-privilege roles call administrative `GET /users`, they either get `403 Forbidden` (breaking the UI) or, if permissions are loosened, the system leaks sensitive employee data.
 
 **The Solution**: Strict architectural decoupling between **Administrative Management Endpoints** and **Lightweight Lookup Endpoints**.
 
 ---
 
-## 2. Reference Role Matrix (3-Tier FnB Model)
+## 2. Role Structure (Phase 1: Single-Store)
 
-| Tier | Scoping Context | Allowed Roles | Typical Responsibilities |
-| :--- | :--- | :--- | :--- |
-| **Tier 1: Organization** | `organization_id` required<br>`brand_id = NULL`<br>`outlet_id = NULL` | `OWNER`<br>`FINANCE_HQ`<br>`CENTRAL_PURCHASING` | Consolidated finance, cross-brand governance, brand creation, central procurement |
-| **Tier 2: Brand** | `organization_id` required<br>`brand_id` required<br>`outlet_id = NULL` | `BRAND_MANAGER` | Brand menus, recipes/BOM, master catalog, brand promotional rules |
-| **Tier 3: Outlet** | `organization_id` required<br>`brand_id` required<br>`outlet_id` required | `BRANCH_MANAGER`<br>`CASHIER`<br>`BARISTA`<br>`KITCHEN`<br>`WAITER` | POS terminal operations, cash shift opening/closing, table orders, localized stock |
+In Phase 1 (Single-Store), roles separate management capabilities from frontline POS operations:
 
-*(If single-tenant or 2-tier is chosen, collapse the unused tier columns accordingly while preserving the capability separation.)*
+| Role | Access Level | Typical Responsibilities |
+| :--- | :--- | :--- |
+| **`DEVELOPER`** | System / Bypass | Platform maintenance and full technical access (hidden from UI lookup). |
+| **`OWNER` / `ADMIN`** | Store Management | Full store settings, menu/price management, staff & role management, financial reports. |
+| **`MANAGER` / `SUPERVISOR`** | Operational Management | Daily store operations, shift review, supervisor PIN override (void/discount), stock opname. |
+| **`CASHIER`** | Frontline POS | POS terminal operations, cash shift open/close, order creation, payments, receipt printing. |
+| **`BARISTA` / `KITCHEN`** | Kitchen / Bar | Kitchen Display System (KDS) / order preparation status updates. |
+| **`WAITER`** | Floor Service | Table orders and order serving. |
+
+*(When expanding to multi-outlet/multi-brand in future phases, layer tenant scoping on top of these roles as documented in `docs/knowledge/access-control-hybrid-model.md`.)*
 
 ---
 
@@ -38,10 +40,10 @@ In an FnB ERP and POS system:
 All lookup endpoints MUST adhere to the following non-negotiable rules:
 
 ### A. Endpoint URI Convention
-- Must be nested under the plural resource: `GET /api/v1/<resources>/lookup` (e.g. `GET /api/v1/users/lookup`, `GET /api/v1/outlets/lookup`).
+- Must be nested under the plural resource: `GET /api/v1/<resources>/lookup` (e.g. `GET /api/v1/users/lookup`, `GET /api/v1/categories/lookup`).
 
 ### B. Minimal, Safe Payload (Zero Data Leakage)
-- **ALLOW**: Primary identifier (`id`), human-readable display label (`name` or `title`), and necessary relational scoping IDs (`brand_id`, `outlet_id`, `role`).
+- **ALLOW**: Primary identifier (`id`), human-readable display label (`name` or `title`), and necessary operational fields (`role`, `code`).
 - **STRICTLY FORBIDDEN**:
   - Passwords and PIN hashes (`password_hash`, `pin_hash`).
   - Personal Contact Info / PII (`email`, `phone`, `address`).
@@ -50,13 +52,9 @@ All lookup endpoints MUST adhere to the following non-negotiable rules:
 
 ### C. Active Status Filtering by Default
 - Lookup queries MUST default to filtering only active records (`status = 'ACTIVE'` or `is_active = true`).
-- Deactivated or terminated employees, suspended outlets, and archived menu items must never appear in operational dropdowns.
+- Deactivated or terminated employees and archived menu items must never appear in operational dropdowns.
 
-### D. Scope Isolation
-- All lookup queries MUST be scoped to the authenticated caller's active tenant/outlet boundary (when tenancy/outlet scoping applies).
-- If the caller is bound to an `outlet_id` (e.g., cashier/waiter), lookups for outlet-specific data (tables, cash registers) MUST be constrained to that `outlet_id`.
-
-### E. Pagination & Performance Guardrails
+### D. Pagination & Performance Guardrails
 - Lookup endpoints MUST support pagination (`page`, `per_page`) and search (`search`).
 - Never return unbounded queries without `LIMIT` to prevent memory exhaustion.
 - Standard response uses `response.SuccessWithMeta` emitting nested `meta.pagination`.
@@ -68,12 +66,12 @@ All lookup endpoints MUST adhere to the following non-negotiable rules:
 In Fiber v3, routes are matched sequentially in registration order. Parameterized routes (`/:id`) will greedily match sub-paths if registered first:
 
 ```go
-// ✅ CORRECT: Specific static routes registered BEFORE parameterized routes
+// CORRECT: Specific static routes registered BEFORE parameterized routes
 userGroup.Get("", h.List)
 userGroup.Get("/lookup", h.GetLookup) // Matches /users/lookup
 userGroup.Get("/:id", h.GetByID)      // Matches /users/<uuid>
 
-// ❌ FATAL BUG: Parameterized route registered first
+// FATAL BUG: Parameterized route registered first
 userGroup.Get("/:id", h.GetByID)      // Greedily captures "lookup" as :id parameter!
 userGroup.Get("/lookup", h.GetLookup) // Dead route, never reached
 ```
@@ -86,12 +84,11 @@ userGroup.Get("/lookup", h.GetLookup) // Dead route, never reached
    - Define minimal lookup struct (e.g., `UserLookup`).
    - Declare `GetLookup(ctx context.Context, filter Filter, params response.PaginationParams) ([]*Lookup, int64, error)` in domain repository interface.
 2. **Infrastructure Layer**:
-   - Execute selective projection (`.Select("id", "name", "role", "outlet_id")`).
-   - Enforce active scope boundary and active status (`status = 'ACTIVE'`).
+   - Execute selective projection (`.Select("id", "name", "role")`).
+   - Enforce active status (`status = 'ACTIVE'`) and exclude hidden system roles (`DEVELOPER`).
    - Do NOT run unnecessary joins or preloads.
 3. **Usecase Layer**:
-   - Validate scoping rules (e.g. ensure required scope IDs exist from context).
-   - Return clean summary DTOs.
+   - Apply role/scope validation and return clean summary DTOs.
 4. **Delivery Layer**:
-   - Route protected by `middleware.Auth(jwtManager)` to verify identity/scope.
+   - Route protected by `middleware.Auth(jwtManager)` to verify authenticated identity.
    - Accessible by low-privilege roles to populate frontend components without permission errors.

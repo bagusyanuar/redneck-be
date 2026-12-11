@@ -12,13 +12,14 @@ This skill guides the AI in generating and registering new modules conforming to
 
 ## Module Generation Recipe
 
-When asked to generate or scaffold a new module (e.g. `product`, `order`, `category`):
+When asked to generate or scaffold a new module (e.g. `product`, `order`, `category`, `shift`):
 
 ### 1. Layer 1: Domain (`internal/modules/<domain>/domain/`)
 Create `<entity>.go` and `errors.go`:
-- Define Entity struct with UUID `id`, fields, audit timestamps (`created_at`, `updated_at`, `deleted_at`).
-  - For tenant/outlet-scoped entities: include the appropriate scope fields (confirm with user if the tenancy model is still TBD).
-  - For currency/prices: always use `money.Money` from `pkg/money` (e.g. `Price money.Money`).
+- Define Entity struct with UUID `id`, fields, and audit timestamps (`created_at`, `updated_at`, `deleted_at`).
+  - Phase 1 is **Single-Store**: do NOT add `organization_id`, `brand_id`, or `outlet_id` unless explicitly requested for multi-outlet expansion.
+  - For currency/prices: always use `money.Money` from `pkg/money` (e.g. `Price money.Money`), persisted as `BIGINT`.
+  - For PowerSync-synced entities: ensure IDs can be supplied by the client or generated via `uuid.NewString()` when empty.
 - Define constructor `New<Entity>(...) *<Entity>`.
 - Define `Repository` interface declaring methods:
   - `GetByID(ctx context.Context, id string) (*<Entity>, error)`
@@ -36,6 +37,7 @@ Create `<entity>_usecase.go`:
 - Accept DTOs/parameters, enforce business rules, wrap technical errors.
 - Always propagate `context.Context` down to repositories.
 - **Cross-module dependencies:** If referencing another domain (e.g. `user_id`), inject the foreign module's domain repository interface (e.g. `userdomain.UserRepository`) into this usecase. Never perform GORM preload across modules. Use batch fetching `GetByIDs`.
+- **Idempotency (PowerSync-synced write endpoints):** When implementing offline upload endpoints (`CreateOrder`, `OpenShift`, etc.), handle duplicate client-generated `id` submissions idempotently.
 
 ### 3. Layer 3: Infrastructure (`internal/modules/<domain>/infrastructure/`)
 Create `<entity>_model.go`:
@@ -60,10 +62,11 @@ Create `<entity>_dto.go` and `<entity>_handler.go`:
   3. Call usecase with `c.Context()`.
   4. Map errors: `errors.Is(err, domain.ErrX)` to status codes via `response.Fail(c, ...)`.
   5. Return response via `response.Success` or `response.SuccessWithMeta`.
+  6. Register static routes (e.g. `/lookup`) BEFORE parameterized routes (`/:id`).
 
 ### 5. Layer 5: Database Migration (`migrations/`)
 Create SQL migration using `make migrate-create NAME=create_<entities>_table` (see `.agents/skills/db-migration/SKILL.md`):
-- Write `.up.sql` with table schema matching `<Entity>Model`, explicit constraints, and indexes.
+- Write `.up.sql` with table schema matching `<Entity>Model`, explicit constraints, SQLite-friendly types for synced tables, and indexes.
 - Write `.down.sql` with clean reversal (`DROP TABLE IF EXISTS ... CASCADE;`).
 
 ### 6. Wire in Bootstrap (`internal/bootstrap/bootstrap.go`)

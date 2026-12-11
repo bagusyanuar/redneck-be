@@ -54,13 +54,10 @@ func (h *OrderHandler) Create(c fiber.Ctx) error {
         return response.Fail(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "authentication required")
     }
 
-    // Tenant / Scope Context (depending on chosen tenancy model):
-    orgID := contextutil.GetOrganizationID(c)
-    outletID := contextutil.GetOutletID(c)
-
     // User Claims:
     userEmail := contextutil.GetUserEmail(c)
     userRole := contextutil.GetUserRole(c)
+    // Optional future multi-outlet claims (unused in Phase 1 Single-Store)
     ...
 }
 ```
@@ -167,8 +164,9 @@ Import: `"github.com/bagusyanuar/redneck-be/pkg/strutil"`
 
 ### 5.1 URL Slugify
 ```go
-slug := strutil.Slugify("Kopi Susu Gula Aren #1!")
-// Output: "kopi-susu-gula-aren-1"
+// Slugify product/category names for URLs or lookup keys
+slug := strutil.Slugify("Iced Caramel Latte #1!")
+// Output: "iced-caramel-latte-1"
 ```
 
 ### 5.2 Masking Sensitive Data for Logs or Public Views
@@ -254,17 +252,15 @@ if errors.Is(err, password.ErrPasswordMismatch) {
 Import: `"github.com/bagusyanuar/redneck-be/pkg/jwt"`
 
 ```go
-// Create RSA RS256 Manager
+// Create RSA RS256 Manager (includes kid & JWKS export for PowerSync verification)
 manager := jwt.NewRSAManager(privKey, pubKey, "https://api.redneck-erp.com", "https://api.redneck-erp.com")
 
 // Generate Token
 payload := jwt.TokenPayload{
-    UserID:         user.ID,
-    Email:          user.Email,
-    Role:           user.Role,
-    OrganizationID: user.OrganizationID,
-    OutletID:       user.OutletID,
-    Duration:       24 * time.Hour,
+    UserID:   user.ID,
+    Email:    user.Email,
+    Role:     user.Role,
+    Duration: 24 * time.Hour,
 }
 token, err := manager.GenerateToken(payload)
 
@@ -274,7 +270,7 @@ if err != nil {
     // expired or invalid signature
 }
 userID := claims.UserID
-orgID := claims.OrganizationID
+role := claims.Role
 ```
 
 ---

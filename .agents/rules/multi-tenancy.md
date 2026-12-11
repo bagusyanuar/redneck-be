@@ -1,44 +1,25 @@
-# Multi-Tenancy & FnB Hierarchy Rules (Reference Blueprint — Tenancy TBD)
+# Tenancy & Store Scope Rules (Phase 1: Single-Store)
 
-> [!NOTE]
-> **Status: Pending Decision (TBD)**
-> The tenancy model for Redneck ERP (3-Tier Multi-Tenant `Organization -> Brand -> Outlet`, 2-Tier `Brand/Company -> Outlet`, or Single-Tenant Multi-Outlet) has **not yet been finalized**.
-> Before designing tenant-scoped tables, adding `organization_id`/`brand_id`/`outlet_id` columns, or enforcing tenant filters in a new module, **confirm the target tenancy model with the user**.
+## 1. Current Phase Decision: Single-Store (1 Store)
 
-If the project adopts the **3-Tier FnB Multi-Tenant Hierarchy**, follow this reference architecture:
+Redneck ERP **Phase 1** operates as a **Single-Store** F&B system focused on offline-first POS operations.
+
+* **Do NOT** add `organization_id`, `brand_id`, or `outlet_id` columns to Phase 1 tables unless explicitly instructed to begin multi-outlet or multi-tenant expansion.
+* **Do NOT** force multi-tenant claims (`organization_id`, `brand_id`) on Phase 1 handlers or repositories.
+* Store identity, address, tax/service charge defaults, and receipt header/footer settings are managed via a single store configuration entity (`store_settings`).
+
+## 2. Future Expansion Blueprint (3-Tier Multi-Tenant FnB Hierarchy)
+
+When the product later expands to multi-branch or multi-brand holding operations, it will evolve using the **3-Tier Hierarchy** documented in [docs/knowledge/multi-tenant-hierarchy.md](../../docs/knowledge/multi-tenant-hierarchy.md):
 
 ```text
 Organization (Holding / Management Group)
-    └── Brand (Concept / Business Unit / Coffee Shop Brand)
-          └── Outlet (Physical Store / Branch / Address)
+    └── Brand (Concept / Business Unit)
+          └── Outlet (Physical Store / Branch)
 ```
 
-For full architectural background, business context, and diagrams, read [docs/knowledge/multi-tenant-hierarchy.md](../../docs/knowledge/multi-tenant-hierarchy.md).
+1. **Tier 1: `Organization`** — Holding company, consolidated finance, central procurement, central warehouse (`OWNER`, `FINANCE_HQ`, `CENTRAL_PURCHASING`).
+2. **Tier 2: `Brand`** — Commercial brand concept, master menu, recipes/BOM, receipt branding (`BRAND_MANAGER`).
+3. **Tier 3: `Outlet`** — Physical branch, POS terminals, shifts, tables, local stock (`BRANCH_MANAGER`, `CASHIER`, `BARISTA`, `KITCHEN`, `WAITER`).
 
-## 1. The Three Tiers (Reference)
-
-1. **Tier 1: `Organization`**
-   - Represents the legal entity / holding company / parent management group.
-   - Handles group consolidated financials, master supplier accounts, central procurement, and central warehouse.
-   - Roles: `OWNER`, `FINANCE_HQ`, `CENTRAL_PURCHASING`.
-2. **Tier 2: `Brand`**
-   - Represents the commercial brand / concept (e.g., "Senja Coffee", "Daily Coffee").
-   - Belongs to an `organization_id`.
-   - Owns master product catalog, recipes (BOM), brand categories, brand logo, and receipt branding.
-   - Roles: `BRAND_MANAGER`.
-3. **Tier 3: `Outlet`**
-   - Represents the physical store/branch location.
-   - Belongs to an `organization_id` AND a `brand_id`.
-   - Owns POS devices, cash registers, cash shift floats, tables/QR layout, daily local stock, and receipts.
-   - Roles: `BRANCH_MANAGER`, `CASHIER`, `BARISTA`, `KITCHEN`, `WAITER`.
-
-## 2. Multi-Tenant Scoping & Query Isolation (When Multi-Tenancy Is Active)
-
-* **Every Tenant Query Must Scope by Tenant Root (`organization_id`)**: NEVER perform cross-tenant queries without filtering by the active tenant boundary.
-* **Brand-level Entities** (Products, Categories) filter by `organization_id` AND `brand_id` (if 3-Tier is used).
-* **Outlet-level Entities** (POS Orders, Cash Shifts, Tables) filter by tenant root AND `outlet_id`.
-
-## 3. User Identity & Scope
-
-* When multi-tenancy is active, `users` carries the appropriate scope columns (`organization_id`, `brand_id`, `outlet_id`) matching the chosen tier model.
-* Context claims (`pkg/contextutil` and `pkg/jwt`) must propagate the active scope IDs cleanly.
+All Phase 1 tables use UUID primary keys and versioned SQL migrations (`golang-migrate`) so adding scope foreign keys in a later phase remains clean and non-destructive.
