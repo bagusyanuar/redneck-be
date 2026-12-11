@@ -36,8 +36,9 @@ PowerSync's upload queue automatically retries failed or interrupted network req
 
 ## 5. Security & Auth Integration with Self-Hosted PowerSync
 
-* **Never Sync Sensitive Credentials**: `password_hash` MUST NEVER be included in any PowerSync publication or sync bucket.
-* If offline PIN verification or Supervisor PIN Override is needed, store and sync only a dedicated, strictly scoped `pin_hash` or dedicated offline verifier policy.
+* **2-Layer Auth Separation**: Keep **Device/Network Auth** (RS256 JWT + revocable `device_sessions` / `refresh_tokens`) separate from **Operator Auth** (local 4–6 digit POS PIN switching).
+* **Never Sync Sensitive Credentials**: `users.password_hash` MUST NEVER be included in any PowerSync publication or sync bucket. Sync only minimal staff profiles (`id`, `name`, `role`, `pin_hash`, `is_active`) for offline PIN login and offline Supervisor PIN Override.
+* **Offline Expiry & Deactivated Operator Resilience**: If a POS device's `access_token` expires while offline, the Flutter client keeps working locally and refreshes on reconnect. Upload endpoints MUST accept valid historical offline orders from a non-revoked device session even if the recording cashier was deactivated during the offline window (to avoid blocking PowerSync's upload queue).
 * **JWKS Support**: `pkg/jwt` (RS256) MUST include a `kid` header and expose `GET /.well-known/jwks.json` so Self-Hosted PowerSync can verify JWT signatures.
 
 ## 6. Inventory Safety Rule (Future Phase)

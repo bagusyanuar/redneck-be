@@ -83,12 +83,13 @@ This skill provides security guidelines, defensive patterns, and an audit checkl
   }
   ```
 
-### 3.2 Algorithm Confusion Defense
-* When validating JWTs, explicitly verify that the token's signing method matches the expected algorithm (e.g. `jwt.SigningMethodRSA` / `RS256` or `jwt.SigningMethodHMAC`).
+### 3.2 Algorithm Confusion & JWKS Key ID Defense
+* When validating JWTs, explicitly verify that the token's signing method matches the expected algorithm (`jwt.SigningMethodRSA` / `RS256`).
 * Reject any token using `alg: "none"`.
+* Ensure issued RS256 tokens embed a `kid` header matching `GET /.well-known/jwks.json` for Self-Hosted PowerSync verification.
 
-### 3.3 Refresh Token Cookie Attributes
-* Refresh tokens sent to browsers must use secure cookie flags:
+### 3.3 Refresh Token Cookie vs POS Device Session Security
+* **Backoffice Web**: Refresh tokens sent to browsers must use secure cookie flags:
   ```go
   cookie := fiber.Cookie{
       Name:     "refresh_token",
@@ -99,6 +100,8 @@ This skill provides security guidelines, defensive patterns, and an audit checkl
   }
   c.Cookie(&cookie)
   ```
+* **Offline-First POS Devices**: Store device refresh tokens in OS Secure Storage (never SQLite/plaintext) and back them with revocable `device_sessions` in PostgreSQL.
+* **Never Sync `password_hash`**: `users.password_hash` must NEVER enter PowerSync publications or SQLite. Offline PIN checks use a strictly separated `pin_hash` scoped to active POS staff.
 
 ---
 
@@ -135,3 +138,5 @@ Before releasing changes, verify:
 - [ ] Does the response DTO exclude internal fields like `password_hash`?
 - [ ] Are authentication endpoints protected with rate limiting?
 - [ ] Are refresh token cookies marked `HttpOnly`, `Secure`, and `SameSite`?
+- [ ] Are `users.password_hash` and private secrets excluded from PowerSync publications / synced tables?
+- [ ] Are POS device refresh sessions revocable from Backoffice (`device_sessions`)?
